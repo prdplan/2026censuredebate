@@ -1,0 +1,1 @@
+{"name":"prd-debate-monitor","main":"dist/server/index.js","compatibility_date":"2026-01-01","build":{"command":"python3 build.py"}}
