@@ -38,7 +38,7 @@ async function readDay(day){
     const url=base?base+'/api/'+day:new URL('./api/'+day,location.href);
     const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error();
     const value=await res.json();if(!Array.isArray(value.rows))throw Error();
-    data.set(day,{...value,mode:'สด'});return;
+    try {   const saved = await fetch('./data/' + day + '.json', {     cache: 'no-store',     signal: AbortSignal.timeout(3000)   });    if (saved.ok) {     const snapshot = await saved.json();     const key = r => JSON.stringify(       [r.name, r.party, r.time].map(v => norm(v || '').trim())     );      const photos = new Map();     for (const r of snapshot.rows) {       const id = key(r);       photos.set(id, photos.has(id) ? null : r.image);     }      for (const r of value.rows) {       const path = photos.get(key(r));       if (r.name && path && /^data\/\d+-\d+\.webp$/.test(path)) {         r.image = path + '?v=' + encodeURIComponent(snapshot.updated);       }     }   } } catch {   // ถ้าสำเนายังไม่พร้อม ให้แสดงข้อมูลสดต่อ }  data.set(day,{...value,mode:'สด'});return;
   }catch{}
   try{
     const res=await fetch('./data/'+day+'.json',{cache:'no-store'});if(!res.ok)throw Error();
