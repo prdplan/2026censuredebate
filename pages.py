@@ -15,8 +15,21 @@ dest = root / 'data'
 dest.mkdir(exist_ok=True)
 face_detector = cv2.CascadeClassifier(cv2.data.haarcascades+'haarcascade_frontalface_default.xml')
 def portrait(url, path):
-    if not (urlparse(url).hostname or '').endswith('.googleusercontent.com'):
-        raise ValueError('Unexpected image host')
+    from urllib.parse import urljoin
+
+    url = urljoin("https://docs.google.com", url)
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+
+    is_docs_image = (
+        host == "docs.google.com"
+        and parsed.path.startswith("/docs-images-rt/")
+    )
+    is_google_image = host.endswith(".googleusercontent.com")
+
+    if parsed.scheme != "https" or not (is_docs_image or is_google_image):
+        raise ValueError(f"Unexpected image host: {host}")
+
     response = requests.get(url, timeout=30)
     response.raise_for_status()
     photo = ImageOps.exif_transpose(Image.open(BytesIO(response.content))).convert('RGB')
