@@ -243,3 +243,20 @@ setInterval(() => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refresh();
 });
+
+// เมื่อเปิดเว็บ ให้เลือกวันอภิปรายปัจจุบันตามเวลาไทย
+const thaiDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Bangkok',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+}).format(new Date());
+
+const [today, month, year] = thaiDate.split('/');
+const debateDay = String(Number(today));
+
+selected = year === '2026' && month === '12' && dates.includes(debateDay)
+  ? debateDay
+  : 'all';
+
+render();
