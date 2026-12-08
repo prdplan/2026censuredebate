@@ -33,6 +33,18 @@ for (const day of ['all', ...dates]) {
   $('days').append(button);
 }
 
+function topicParagraph(row) {
+  const paragraph = node('p', '', 'topic');
+  if (Array.isArray(row.topicRuns) && row.topicRuns.length) {
+    for (const run of row.topicRuns) {
+      paragraph.append(run.bold ? node('strong', run.text) : document.createTextNode(run.text));
+    }
+  } else {
+    paragraph.textContent = row.topic || 'รอบันทึกประเด็น';
+  }
+  return paragraph;
+}
+
 function card(row) {
   const article = node('article');
   const who = node('div', '', 'who');
@@ -62,7 +74,7 @@ function card(row) {
 
   detail.append(
     node('span', row.time || 'รอระบุเวลา', 'meta'),
-    node('p', row.topic || 'รอบันทึกประเด็น', 'topic')
+    topicParagraph(row)
   );
 
   article.append(who, detail);

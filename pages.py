@@ -5,7 +5,8 @@ from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlparse
 import requests
-from bs4 import BeautifulSoup
+import re
+from bs4 import BeautifulSoup, NavigableString, Comment
 from PIL import Image, ImageOps
 import cv2
 import numpy as np
@@ -44,6 +45,47 @@ def portrait(url, path):
         photo = photo.crop((left,top,left+side,top+side))
     ImageOps.fit(photo,(200,200),centering=(.5,.32)).save(path,'WEBP',quality=87)
 
+def topic_runs(cell):
+    runs = []
+
+    def append(text, bold):
+        if text:
+            if runs and runs[-1]['bold'] == bold:
+                runs[-1]['text'] += text
+            else:
+                runs.append(dict(text=text, bold=bold))
+
+    def visit(el, bold=False):
+        if isinstance(el, Comment):
+            return
+        if isinstance(el, NavigableString):
+            append(str(el).replace('\xa0', ' '), bold)
+            return
+        if el.name in ('b', 'strong'):
+            bold = True
+        weight = re.search(r'(?:^|;)\s*font-weight\s*:\s*(bold|normal|[0-9]+)\b', el.get('style', ''), re.I)
+        if weight:
+            value = weight.group(1).lower()
+            bold = value == 'bold' or (value.isdigit() and int(value) >= 600)
+        if el.name in ('p', 'br'):
+            append('\n', False)
+        for child in el.children:
+            visit(child, bold)
+
+    visit(cell)
+    while runs:
+        runs[0]['text'] = runs[0]['text'].lstrip()
+        if runs[0]['text']:
+            break
+        runs.pop(0)
+    while runs:
+        runs[-1]['text'] = runs[-1]['text'].rstrip()
+        if runs[-1]['text']:
+            break
+        runs.pop()
+    return runs
+
+
 for day, doc in json.loads(Path('sync/sources.json').read_text()).items():
     response = requests.get(f'https://docs.google.com/document/d/{doc}/mobilebasic',timeout=30)
     response.raise_for_status()
@@ -65,6 +107,8 @@ for day, doc in json.loads(Path('sync/sources.json').read_text()).items():
             img = cells[cols[0]].find('img',src=True)
             if not any(values) and not img: continue
             row = dict(zip(['name','party','time','topic'],[values[i] for i in cols]))
+            row['topicRuns'] = topic_runs(cells[cols[3]])
+            row['topic'] = ''.join(run['text'] for run in row['topicRuns'])
             row['image'] = ''
             if img:
                 name = f'{day}-{len(records)}.webp'
