@@ -129,6 +129,18 @@ function render() {
   }
 
   $('heading').textContent = 'รายการอภิปราย · ' + count;
+  const visible = selected === 'all' ? dates : [selected];
+  $('status').textContent = visible.map(day => {
+    const state = data.get(day);
+    const prefix = day + ' ธ.ค. ';
+    if (!state) return prefix + 'กำลังอ่าน';
+    if (!state.updated) return prefix + 'ยังอ่านไม่ได้';
+    const time = new Date(state.updated).toLocaleTimeString('th-TH', {
+      timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit'
+    });
+    const label = state.error ? (state.mode === 'สำเนา' ? 'สำเนา' : 'ข้อมูลรอบก่อน') : state.mode;
+    return prefix + label + ' ณ ' + time + ' น.';
+  }).join(' · ');
 }
 
 async function readDay(day) {
@@ -182,12 +194,17 @@ async function readDay(day) {
   }
 
   try {
-    const response = await fetch('./data/' + day + '.json', { cache: 'no-store' });
+    const response = await fetch('./data/' + day + '.json', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw Error('อ่านสำเนาไม่ได้');
 
     const snapshot = await response.json();
     if (!Array.isArray(snapshot.rows)) throw Error('ข้อมูลสำเนาไม่ครบ');
 
+    const previous = data.get(day);
+    if (Date.parse(previous?.updated) > Date.parse(snapshot.updated)) {
+      data.set(day, { ...previous, error: 'เชื่อมต่อสดไม่ได้ กำลังแสดงข้อมูลรอบก่อน' });
+      return;
+    }
     data.set(day, {
       ...snapshot,
       mode: 'สำเนา',
@@ -215,29 +232,6 @@ async function refresh() {
       render();
     }));
 
-    const states = [...data.values()];
-    const times = states
-      .map(state => Date.parse(state.updated))
-      .filter(Number.isFinite);
-
-    const last = times.length
-      ? new Date(Math.min(...times)).toLocaleString('th-TH', {
-          timeZone: 'Asia/Bangkok',
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit'
-        })
-      : '';
-
-    const mode = states.every(state => state.mode === 'สด' && !state.error)
-      ? 'ตรวจทุก 30 วินาที'
-      : states.some(state => state.error)
-        ? 'บางเอกสารยังอัปเดตไม่ได้'
-        : 'สำเนาจาก Google Docs';
-
-    $('status').textContent =
-      (last ? 'ข้อมูล ณ ' + last + ' น.' : 'ยังไม่มีข้อมูล') + ' · ' + mode;
   } finally {
     busy = false;
     $('reload').disabled = false;
