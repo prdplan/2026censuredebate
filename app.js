@@ -155,7 +155,7 @@ async function readDay(day) {
       if (saved.ok) {
         const snapshot = await saved.json();
         const key = row => JSON.stringify(
-          [row.name, row.party, row.time].map(field => norm(field).trim())
+          [row.name, row.party, row.time].map(field => norm(field).replace(/\s+/gu, ' ').trim())
         );
         const photos = new Map();
 
